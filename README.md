@@ -43,6 +43,12 @@ Rebuild the data (not in git, ~1 GB):
 .venv\Scripts\python scripts\eval_local.py --model Qwen/Qwen3.5-9B --renderer qwen3_5_disable_thinking --max-tokens 8000 --max-turns 15 --n 30 --data data\dev.jsonl --name my-eval
 # evaluate a trained checkpoint
 .venv\Scripts\python scripts\eval_local.py --model Qwen/Qwen3.5-9B --checkpoint tinker://... --renderer qwen3_5_disable_thinking --max-tokens 8000 --name ckpt-eval
+# collect base-model successes on unused problems (collect5, Nov 15)
+.venv\Scripts\python scripts\pick_unused.py --min 1500 --max 1900 --n 300 --out data\collect5.jsonl --save-ids eval_sets\collect5_ids.txt
+.venv\Scripts\python scripts\eval_local.py --model Qwen/Qwen3.5-9B --renderer qwen3_5_disable_thinking --data data\collect5.jsonl --n 300 --concurrency 16 --max-tokens 8192 --max-turns 20 --name collect5-base
+# evaluate exactly like the leaderboard (real model_library Agent + run.py hooks; needs .venv-ml, see scripts/official_harness_eval.py)
+.venv\Scripts\python scripts\judge_server.py --data data\val40.jsonl data\val40b.jsonl
+.venv-ml\Scripts\python scripts\official_harness_eval.py --checkpoint tinker://... --n 40 --name my-ckpt
 # SFT on successful transcripts
 .venv\Scripts\python scripts\sft_train.py --model Qwen/Qwen3.5-9B --renderer qwen3_5_disable_thinking --transcripts runs\transcripts_collect1-nothink --name sft-v1
 ```
