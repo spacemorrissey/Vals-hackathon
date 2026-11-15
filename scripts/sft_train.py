@@ -1,0 +1,179 @@
+"""SFT the student on filtered teacher transcripts (rejection-sampled distillation).
+
+    python scripts/sft_train.py --model Qwen/Qwen3.5-9B \
+        --transcripts runs/transcripts_teacher-pilot runs/transcripts_teacher-run2 \
+        --data data/train.jsonl --name sft-v1 --epochs 3
+
+Keeps only transcripts that (a) scored 100 on hidden tests, (b) ended by the model
+stopping (EXIT) rather than max turns / token cutoff, (c) used <= --max-turns turns.
+Trains on every assistant turn (thinking + tool calls); prompts and tool outputs are
+context only. Saves a sampler checkpoint (no expiry) and logs it to checkpoints.log.
+"""
+
+import argparse
+import glob
+import json
+import random
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import tinker  # noqa: E402
+from tinker_cookbook import model_info, renderers  # noqa: E402
+from tinker_cookbook.hyperparam_utils import get_lr  # noqa: E402
+from tinker_cookbook.renderers.base import ToolCall, TrainOnWhat  # noqa: E402
+from tinker_cookbook.supervised.common import datum_from_model_input_weights  # noqa: E402
+from tinker_cookbook.tokenizer_utils import get_tokenizer  # noqa: E402
+
+from cp_env import CPTools, EpisodeStats, initial_messages  # noqa: E402
+
+
+_PASS = re.compile(r"Passed (\d+)/(\d+) sample tests")
+
+
+def _text(m: dict) -> str:
+    c = m.get("content")
+    if isinstance(c, list):
+        return "".join(p.get("text", "") for p in c if isinstance(p, dict))
+    return c or ""
+
+
+def trim_after_first_pass(msgs: list[dict]) -> list[dict] | None:
+    """Cut right after the first submit that passed all sample tests, then add an EXIT turn.
+
+    Returns None if no such submit exists. Assumes the final graded code equals that
+    submission's code (we only keep transcripts whose final score is 100, and check
+    the code matches below)."""
+    for i, m in enumerate(msgs):
+        if m.get("role") == "tool":
+            mt = _PASS.search(_text(m))
+            if mt and mt.group(1) == mt.group(2):
+                # include any further tool results answering the same assistant turn
+                j = i + 1
+                while j < len(msgs) and msgs[j].get("role") == "tool":
+                    j += 1
+                return msgs[:j] + [{"role": "assistant", "content": "EXIT"}]
+    return None
+
+
+def _submitted_codes(msgs: list[dict]) -> list[str]:
+    out = []
+    for m in msgs:
+        for tc in m.get("tool_calls") or []:
+            fn = tc.get("function", tc)
+            if fn.get("name") == "submit":
+                try:
+                    out.append(json.loads(fn.get("arguments") or "{}").get("code", ""))
+                except Exception:
+                    out.append("")
+    return out
+
+
+def load_kept(dirs: list[str], max_turns: int, trim: bool) -> list[dict]:
+    kept, seen, trimmed = [], 0, 0
+    for d in dirs:
+        for f in glob.glob(str(Path(d) / "*.json")):
+            seen += 1
+            t = json.load(open(f, encoding="utf-8"))
+            if t.get("score") != 1.0 or "raw_messages" not in t:
+                continue
+            msgs = t["raw_messages"]
+            if trim:
+                cut = trim_after_first_pass(msgs)
+                # only trust the cut if the graded (last) submission is the same code
+                subs_all, subs_cut = _submitted_codes(msgs), _submitted_codes(cut or [])
+                if cut is not None and subs_cut and subs_cut[-1] == subs_all[-1]:
+                    if len(cut) < len(msgs) + 1:
+                        trimmed += 1
+                    t["raw_messages"] = cut
+                    t["turns"] = sum(1 for m in cut if m.get("role") == "assistant")
+                    t["stop"] = "trimmed"
+            if str(t.get("stop")) in ("max_turns", "max_tokens", "error") or t["turns"] > max_turns:
+                continue
+            kept.append(t)
+    print(f"kept {len(kept)}/{seen} transcripts ({trimmed} trimmed after first full sample pass)")
+    return kept
+
+
+def restore(msgs: list[dict]) -> list[dict]:
+    out = []
+    for m in msgs:
+        m = dict(m)
+        if m.get("tool_calls"):
+            m["tool_calls"] = [ToolCall.model_validate(tc) for tc in m["tool_calls"]]
+        m.pop("unparsed_tool_calls", None)
+        out.append(m)
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default="Qwen/Qwen3.5-9B")
+    ap.add_argument("--transcripts", nargs="+", required=True)
+    ap.add_argument("--data", default=str(ROOT / "data" / "train.jsonl"))
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--epochs", type=int, default=3)
+    ap.add_argument("--batch-size", type=int, default=8)
+    ap.add_argument("--lr", type=float, default=None, help="default: cookbook's recommended LoRA LR")
+    ap.add_argument("--rank", type=int, default=32)
+    ap.add_argument("--max-turns", type=int, default=15)
+    ap.add_argument("--max-length", type=int, default=65536)
+    ap.add_argument("--dry-run", action="store_true", help="build data, report sizes, don't train")
+    ap.add_argument("--no-trim", action="store_true", help="don't cut transcripts after first full sample pass")
+    ap.add_argument("--renderer", help="e.g. qwen3_5_disable_thinking (must match the leaderboard Thinking setting)")
+    args = ap.parse_args()
+
+    tasks = {}
+    for line in open(args.data, encoding="utf-8"):
+        r = json.loads(line)
+        tasks[r["id"]] = r
+    renderer = renderers.get_renderer(args.renderer or model_info.get_recommended_renderer_name(args.model),
+                                      get_tokenizer(args.model), model_name=args.model)
+    spec_tools = CPTools({}, None, EpisodeStats())  # only used for tool specs
+
+    datums, n_tok = [], 0
+    for t in load_kept(args.transcripts, args.max_turns, trim=not args.no_trim):
+        task = tasks.get(t["id"])
+        if task is None:
+            print(f"skip {t['id']}: not in {args.data}")
+            continue
+        msgs = initial_messages(task, renderer, [spec_tools.run, spec_tools.submit]) + restore(t["raw_messages"])
+        for mi, w in renderer.build_supervised_examples(msgs, train_on_what=TrainOnWhat.ALL_ASSISTANT_MESSAGES):
+            datums.append(datum_from_model_input_weights(mi, w, max_length=args.max_length))
+            n_tok += mi.length
+    print(f"{len(datums)} training sequences, {n_tok:,} tokens per epoch")
+    if args.dry_run or not datums:
+        return
+
+    lr = args.lr or get_lr(args.model)
+    service = tinker.ServiceClient()
+    tc = service.create_lora_training_client(base_model=args.model, rank=args.rank)
+    steps = args.epochs * max(1, len(datums) // args.batch_size)
+    print(f"training: {steps} steps, lr {lr:.2e}, rank {args.rank}")
+    step = 0
+    for ep in range(args.epochs):
+        random.Random(ep).shuffle(datums)
+        for i in range(0, len(datums) - args.batch_size + 1 or 1, args.batch_size):
+            batch = datums[i : i + args.batch_size]
+            cur_lr = lr * (1 - step / steps)
+            fb = tc.forward_backward(batch, loss_fn="cross_entropy")
+            opt = tc.optim_step(tinker.AdamParams(learning_rate=cur_lr, beta1=0.9, beta2=0.95, eps=1e-8))
+            res = fb.result()
+            opt.result()
+            m = res.metrics
+            loss = m.get("loss:sum", float("nan")) / max(1.0, sum(float(d.loss_fn_inputs["weights"].to_torch().sum()) for d in batch))
+            print(f"epoch {ep} step {step}/{steps} loss/token {loss:.4f} lr {cur_lr:.2e}", flush=True)
+            step += 1
+
+    tc.save_state(f"{args.name}-state").result()
+    path = tc.save_weights_for_sampler(args.name, ttl_seconds=None).result().path
+    print(f"\nSampler checkpoint (submit this):\n  {path}")
+    with open(ROOT / "checkpoints.log", "a") as f:
+        f.write(f"{args.name}\t{args.model}\t{path}\n")
+
+
+if __name__ == "__main__":
+    main()

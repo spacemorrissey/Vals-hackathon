@@ -1,0 +1,16 @@
+# secrets: never commit
+tinker_api.txt
+command_scratch.txt
+*.key
+.env
+.modal.toml
+
+# environment
+.venv/
+__pycache__/
+*.pyc
+
+# large / regenerable
+data/
+runs/
+.claude/
