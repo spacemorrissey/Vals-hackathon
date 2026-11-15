@@ -15,3 +15,4 @@ rl-v6-s15	Qwen/Qwen3.5-9B	tinker://5f89d1cd-51c2-5fac-a082-358ba704b986:train:0/
 rl-v8-s10	Qwen/Qwen3.5-9B	tinker://8a1cc20b-0f26-5a75-abb7-a79dc6dd7a9f:train:0/sampler_weights/rl-v8-s10
 sft-v4a	Qwen/Qwen3.5-9B	tinker://2e14b933-91a5-51ba-ae9b-6fe94cb77f07:train:0/sampler_weights/sft-v4a
 sft-v4b	Qwen/Qwen3.5-9B	tinker://c2f0159e-29d6-52fa-a73e-bf00b310c497:train:0/sampler_weights/sft-v4b
+sft-v5b	Qwen/Qwen3.5-9B	tinker://58b62860-3544-568c-a69d-e506e0da41a2:train:0/sampler_weights/sft-v5b

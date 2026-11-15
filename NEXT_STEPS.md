@@ -1,4 +1,31 @@
-# Sunday morning status (Nov 15, ~8:50 AM PT) - READ FIRST
+# Sunday midday status (Nov 15, ~1 PM PT) - READ FIRST
+
+**Best is still sft-v1 (29.11; Thinking off, 8192 tokens).** sft-v1 @16384 tokens scored 16.23, so leaderboard
+runs are very noisy (best score counts) and 16384 is worse.
+
+Local copy of the official harness loop: `scripts/official_harness_eval.py` (real model_library Agent + run.py
+hooks + Tinker streaming endpoint, in `.venv-ml`) with `scripts/judge_server.py` (Modal judge). It ranks
+checkpoints like the leaderboard. Results (100 turns, 8192 tokens, default temp unless noted):
+
+| checkpoint | val40 | val40b | notes |
+| --- | --- | --- | --- |
+| **sft-v1** | **18** | **23** | 123 replies discarded at the token cap on val40 |
+| sft-v1 @ temp 0.6 | 19 | - | fewer 100-turn stalls (7 vs 11) |
+| rl-v6-s10 | 3/10 | - | loops: stops inside an unclosed `<tool_call>` |
+| sft-v4a (sft-v1's base successes, CONVERTED official format) | 11 | - | converted format hurts |
+| sft-v4b (short-turn mix, converted format) | 15 | - | cap hits 9, but no gain |
+| sft-v5b (sft-v1's original pipeline @bcda478, collect1-4 back-converted, 240 transcripts) | 17 | 18 | no gain |
+
+Why RL failed on the leaderboard: the endpoint returns a reply that stops inside an unclosed `<tool_call>` as plain
+text; the official harness gives no feedback (no EXIT, no tool call) and the model degenerates to `<tool` fragments
+until 100 turns. Our local env sent a "malformed" retry prompt instead, which hid this. Replies cut off at the token
+cap inside a tool call come back EMPTY and are discarded with an error message.
+
+Why sft-v2/v3 failed: training on transcripts converted to the official format (`src/official_format.py`) is worse
+than sft-v1's original run/submit format (sft-v4a 11/40 vs sft-v1 18/40 on the same data).
+Gotcha fixed: Modal sandboxes died after 1 h (CppJudge default timeout) -> later judge calls failed silently.
+
+# Sunday morning status (Nov 15, ~8:50 AM PT) - SUPERSEDED
 
 **Best leaderboard score is still sft-v1 = 29.11 (Thinking off, 8192 tokens, default temperature).**
 The overnight recommendation below (rl-v6-s10) was WRONG - RL checkpoints score far lower on the leaderboard
