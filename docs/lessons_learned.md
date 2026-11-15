@@ -14,7 +14,8 @@ We tried 12 trained checkpoints over about 20 hours; the first SFT run remained 
 
 | When (PT) | What we did | Result |
 | --- | --- | --- |
-| Sun 1:05 PM | Resubmitted sft-v1 at temperature 0.6 | Pending when written |
+| Sun 1:30 PM | Teammate's Wide1800 SFT (human + Qwen3.5-397B solutions) | 5/60 vs base 19/60: learned EXIT/submit, wrote worse code |
+| Sun 1:05 PM | Resubmitted sft-v1 at temperature 0.6 | **20.35** |
 | Sun 12:30 PM | sft-v5b: sft-v1's original pipeline, 240 transcripts incl. sft-v1's own successes | 35/80 locally vs sft-v1 41/80 |
 | Sun 11:30 AM | sft-v4a/b: same data in the converted official format | 11/40 and 15/40 vs 18/40: the format conversion hurts |
 | Sun 10:45 AM | sft-v1 resubmitted with 16384 max tokens | **16.23** on the leaderboard (same weights as 29.11) |
@@ -48,7 +49,7 @@ Five problems, in order of cost:
 
 These are educated guesses; we did not see their code. Leaders reached 41 to 46 against our 29.11, and chicken tenderloins made 30+ submissions to our 10.
 
-- **They used the leaderboard as the eval.** At 4 submissions an hour, one at a time, a steady queue reaches 30+. Only the best score counts and runs vary by about 13 points, so many draws produce a high maximum by chance.
+- **They used the leaderboard as the eval.** At 4 submissions an hour, one at a time, a steady queue reaches 30+. Runs vary by about 13 points, so many submissions show which settings are really best. Note: the final ranking reruns the chosen (or best-scored) submission once after the close, so a lucky draw alone does not win; the rerun regresses toward the model's true level.
 - **Fast scoring runs.** A low *Max turns* setting (which we never tried) cuts off looping runs early, and a model that submits early loses nothing because the last saved submission is graded. Runs finish in about 10 minutes instead of 30, so the queue never waits. Fewer turns is also the tie-breaker.
 - **Distillation from a strong open teacher.** Traces from Qwen3.5-397B, DeepSeek or Kimi, or public open-model reasoning datasets, add problem-solving knowledge that self-distillation cannot.
 - **Training for harness behavior.** Always close the tool call, submit early, then say EXIT. Many of our lost points were loops and cut-off replies on problems the model could otherwise solve.
@@ -69,7 +70,7 @@ Rules of thumb:
 - **Size evals for the noise.** Use 80+ problems and re-run the incumbent alongside each candidate; a gain under 4 of 80 is noise.
 - **Change one thing at a time.** Data, format and recipe changes together hid our format regression for a day.
 - **Prefer new knowledge over more of the same.** Teacher or human data first; self-distillation only to fix behaviors.
-- **Make the leaderboard work for you.** Best score counts: keep the queue full, use low Max turns for speed, resubmit good models.
+- **Make the leaderboard work for you.** Keep the queue full and use low Max turns for speed. The final is a rerun of the chosen submission, so pick the setup with the best average over several runs, not the luckiest single score.
 - **Guard long-running infrastructure.** Set sandbox lifetimes longer than the event, retry failures loudly, and checkpoint training often.
 
 ## Checklist
