@@ -1,0 +1,4 @@
+{"id": "2039/E", "rating": 2200, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 0, "runs": 1, "submissions": 0, "submitted": false, "stop": "max_tokens", "secs": 232, "error": null}
+{"id": "2051/G", "rating": 2100, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 0, "runs": 0, "submissions": 0, "submitted": false, "stop": "max_tokens", "secs": 225, "error": null}
+{"id": "2041/D", "rating": 1700, "score": 1.0, "small": 1.0, "large": 1.0, "turns": 5, "runs": 0, "submissions": 4, "submitted": true, "stop": "completed", "secs": 267, "error": null}
+{"id": "2045/B", "rating": 2000, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 1, "runs": 0, "submissions": 0, "submitted": false, "stop": "completed", "secs": 225, "error": null}

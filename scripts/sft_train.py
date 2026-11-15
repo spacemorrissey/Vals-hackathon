@@ -199,16 +199,30 @@ def main() -> None:
     args = ap.parse_args()
 
     tasks = {}
-    for line in open(args.data, encoding="utf-8"):
-        r = json.loads(line)
-        tasks[r["id"]] = r
+    if Path(args.data).exists():
+        for line in open(args.data, encoding="utf-8"):
+            r = json.loads(line)
+            tasks[r["id"]] = r
+    # Exported .jsonl files (scripts/export_sft_data.py) are already trimmed + cleaned
+    # and carry their own problem statement; transcript directories go through load_kept.
+    exported = [p for p in args.transcripts if p.endswith(".jsonl")]
+    dirs = [p for p in args.transcripts if not p.endswith(".jsonl")]
+    records = []
+    for p in exported:
+        for line in open(p, encoding="utf-8"):
+            r = json.loads(line)
+            tasks.setdefault(r["id"], {"id": r["id"], "statement": r["statement"], "time_limit": r["time_limit"]})
+            records.append({"id": r["id"], "raw_messages": r["messages"]})
+        print(f"loaded {len(records)} exported transcripts from {p}")
+    if dirs:
+        records += load_kept(dirs, args.max_turns, trim=not args.no_trim,
+                             strip=not args.keep_comments, max_turn_words=args.max_turn_words)
     renderer = renderers.get_renderer(args.renderer or model_info.get_recommended_renderer_name(args.model),
                                       get_tokenizer(args.model), model_name=args.model)
     spec_tools = CPTools({}, None, EpisodeStats())  # only used for tool specs
 
     datums, n_tok = [], 0
-    for t in load_kept(args.transcripts, args.max_turns, trim=not args.no_trim,
-                       strip=not args.keep_comments, max_turn_words=args.max_turn_words):
+    for t in records:
         task = tasks.get(t["id"])
         if task is None:
             print(f"skip {t['id']}: not in {args.data}")

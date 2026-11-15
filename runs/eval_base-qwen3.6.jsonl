@@ -1,0 +1,8 @@
+{"id": "2039/E", "rating": 2200, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 6, "runs": 5, "submissions": 0, "submitted": false, "stop": "max_tokens", "secs": 1538, "error": null}
+{"id": "2051/G", "rating": 2100, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 1, "runs": 0, "submissions": 0, "submitted": false, "stop": "max_tokens", "secs": 766, "error": null}
+{"id": "2041/D", "rating": 1700, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 1, "runs": 0, "submissions": 0, "submitted": false, "stop": "max_tokens", "secs": 762, "error": null}
+{"id": "2045/B", "rating": 2000, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 1, "runs": 0, "submissions": 0, "submitted": false, "stop": "max_tokens", "secs": 641, "error": null}
+{"id": "2036/E", "rating": 1600, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 1, "runs": 0, "submissions": 0, "submitted": false, "stop": "max_tokens", "secs": 983, "error": null}
+{"id": "2003/E2", "rating": 2700, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 1, "runs": 0, "submissions": 0, "submitted": false, "stop": "max_tokens", "secs": 660, "error": null}
+{"id": "2044/F", "rating": 1900, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 1, "runs": 0, "submissions": 0, "submitted": false, "stop": "completed", "secs": 191, "error": null}
+{"id": "2038/H", "rating": 3000, "score": 0.0, "small": 0.0, "large": 0.0, "turns": 1, "runs": 0, "submissions": 0, "submitted": false, "stop": "max_tokens", "secs": 778, "error": null}
