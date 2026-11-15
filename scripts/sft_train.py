@@ -72,8 +72,72 @@ def _submitted_codes(msgs: list[dict]) -> list[str]:
     return out
 
 
-def load_kept(dirs: list[str], max_turns: int, trim: bool) -> list[dict]:
-    kept, seen, trimmed = [], 0, 0
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+
+
+def strip_long_comments(code: str, max_run: int = 2, max_block_words: int = 25) -> str:
+    """Remove comment essays from C++ code without changing what it does.
+
+    - drops runs of more than `max_run` consecutive comment-only lines (// ...)
+    - drops /* ... */ blocks longer than `max_block_words` words
+    Short inline comments are kept. Comments never affect compiled behavior, so
+    tool results in the transcript stay valid.
+    """
+    code = _BLOCK_COMMENT.sub(lambda m: "" if len(m.group(0).split()) > max_block_words else m.group(0), code)
+    out, run = [], []
+    for line in code.split("\n"):
+        if line.strip().startswith("//"):
+            run.append(line)
+            continue
+        if run:
+            if len(run) <= max_run:
+                out.extend(run)
+            run = []
+        out.append(line)
+    if run and len(run) <= max_run:
+        out.extend(run)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out))
+
+
+def clean_comments(msgs: list[dict]) -> list[dict]:
+    """Apply strip_long_comments to the `code` argument of every tool call."""
+    out = []
+    for m in msgs:
+        m = dict(m)
+        if m.get("tool_calls"):
+            new_tcs = []
+            for tc in m["tool_calls"]:
+                tc = json.loads(json.dumps(tc))
+                fn = tc.get("function", tc)
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except Exception:
+                    args = None
+                if isinstance(args, dict) and isinstance(args.get("code"), str):
+                    args["code"] = strip_long_comments(args["code"])
+                    fn["arguments"] = json.dumps(args)
+                new_tcs.append(tc)
+            m["tool_calls"] = new_tcs
+        out.append(m)
+    return out
+
+
+def longest_turn_words(msgs: list[dict]) -> int:
+    best = 0
+    for m in msgs:
+        if m.get("role") != "assistant":
+            continue
+        words = len(_text(m).split())
+        for tc in m.get("tool_calls") or []:
+            fn = tc.get("function", tc)
+            words += len(str(fn.get("arguments") or "").split())
+        best = max(best, words)
+    return best
+
+
+def load_kept(dirs: list[str], max_turns: int, trim: bool, strip: bool = True,
+              max_turn_words: int = 2500) -> list[dict]:
+    kept, seen, trimmed, too_long = [], 0, 0, 0
     for d in dirs:
         for f in glob.glob(str(Path(d) / "*.json")):
             seen += 1
@@ -93,8 +157,14 @@ def load_kept(dirs: list[str], max_turns: int, trim: bool) -> list[dict]:
                     t["stop"] = "trimmed"
             if str(t.get("stop")) in ("max_turns", "max_tokens", "error") or t["turns"] > max_turns:
                 continue
+            if strip:
+                t["raw_messages"] = clean_comments(t["raw_messages"])
+            if longest_turn_words(t["raw_messages"]) > max_turn_words:
+                too_long += 1
+                continue
             kept.append(t)
-    print(f"kept {len(kept)}/{seen} transcripts ({trimmed} trimmed after first full sample pass)")
+    print(f"kept {len(kept)}/{seen} transcripts ({trimmed} trimmed after first full sample pass, "
+          f"{too_long} dropped for a turn over {max_turn_words} words)")
     return kept
 
 
@@ -123,6 +193,8 @@ def main() -> None:
     ap.add_argument("--max-length", type=int, default=65536)
     ap.add_argument("--dry-run", action="store_true", help="build data, report sizes, don't train")
     ap.add_argument("--no-trim", action="store_true", help="don't cut transcripts after first full sample pass")
+    ap.add_argument("--keep-comments", action="store_true", help="don't strip long comment blocks from code")
+    ap.add_argument("--max-turn-words", type=int, default=2500, help="drop transcripts with a longer turn")
     ap.add_argument("--renderer", help="e.g. qwen3_5_disable_thinking (must match the leaderboard Thinking setting)")
     args = ap.parse_args()
 
@@ -135,7 +207,8 @@ def main() -> None:
     spec_tools = CPTools({}, None, EpisodeStats())  # only used for tool specs
 
     datums, n_tok = [], 0
-    for t in load_kept(args.transcripts, args.max_turns, trim=not args.no_trim):
+    for t in load_kept(args.transcripts, args.max_turns, trim=not args.no_trim,
+                       strip=not args.keep_comments, max_turn_words=args.max_turn_words):
         task = tasks.get(t["id"])
         if task is None:
             print(f"skip {t['id']}: not in {args.data}")
