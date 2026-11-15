@@ -1,3 +1,15 @@
 baseline-qwen3.6-35b-a3b	Qwen/Qwen3.6-35B-A3B	tinker://ca9ee325-82d5-5e59-b3ef-59cbebd13992:train:0/sampler_weights/baseline-qwen3.6-35b-a3b
 baseline-qwen3.5-9b	Qwen/Qwen3.5-9B	tinker://92b8af57-11bd-5f42-a2b2-d13f03748554:train:0/sampler_weights/baseline-qwen3.5-9b
 sft-v1	Qwen/Qwen3.5-9B	tinker://729207a1-d9f0-5240-bbe6-bae55b974690:train:0/sampler_weights/sft-v1
+sft-v2	Qwen/Qwen3.5-9B	tinker://257eeaa0-31bb-5ba8-8487-f6ff6adc7a18:train:0/sampler_weights/sft-v2
+rl-smoke-s1	Qwen/Qwen3.5-9B	tinker://b3321798-8e9f-5530-8ae8-a2b74d17531c:train:0/sampler_weights/rl-smoke-s1
+rl-v1-s5	Qwen/Qwen3.5-9B	tinker://95f86336-7c3f-502a-bbef-4abf96690152:train:0/sampler_weights/rl-v1-s5
+rl-v1-s10	Qwen/Qwen3.5-9B	tinker://95f86336-7c3f-502a-bbef-4abf96690152:train:0/sampler_weights/rl-v1-s10
+rl-v2-s15	Qwen/Qwen3.5-9B	tinker://7823fabf-b463-5506-bdfe-2ebc43da9a7b:train:0/sampler_weights/rl-v2-s15
+sft-v3	Qwen/Qwen3.5-9B	tinker://a6d38879-7f49-5c7d-b530-897eeeb95e18:train:0/sampler_weights/sft-v3
+rl-v3-s5	Qwen/Qwen3.5-9B	tinker://13875b12-c1d1-5d43-8407-08704d731dd2:train:0/sampler_weights/rl-v3-s5
+rl-v3-s10	Qwen/Qwen3.5-9B	tinker://13875b12-c1d1-5d43-8407-08704d731dd2:train:0/sampler_weights/rl-v3-s10
+rl-v5-s10	Qwen/Qwen3.5-9B	tinker://4a688c14-bd2f-5ca6-a3b6-a03c4ed9a3dd:train:0/sampler_weights/rl-v5-s10
+rl-v6-s10	Qwen/Qwen3.5-9B	tinker://5f89d1cd-51c2-5fac-a082-358ba704b986:train:0/sampler_weights/rl-v6-s10
+rl-v6-s15	Qwen/Qwen3.5-9B	tinker://5f89d1cd-51c2-5fac-a082-358ba704b986:train:0/sampler_weights/rl-v6-s15
+rl-v8-s10	Qwen/Qwen3.5-9B	tinker://8a1cc20b-0f26-5a75-abb7-a79dc6dd7a9f:train:0/sampler_weights/rl-v8-s10

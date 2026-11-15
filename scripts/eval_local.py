@@ -22,7 +22,7 @@ from tinker_cookbook.completers import TinkerTokenCompleter  # noqa: E402
 from tinker_cookbook.rl.rollouts import do_single_rollout  # noqa: E402
 from tinker_cookbook.tokenizer_utils import get_tokenizer  # noqa: E402
 
-from cp_env import make_env  # noqa: E402
+from cp_env import finalize, make_env  # noqa: E402
 from cpp_judge import JudgePool  # noqa: E402
 from transcripts import raw_messages, to_jsonable, to_markdown  # noqa: E402
 
@@ -34,10 +34,14 @@ async def main() -> None:
     ap.add_argument("--data", default=str(ROOT / "data" / "dev.jsonl"))
     ap.add_argument("--n", type=int, default=10)
     ap.add_argument("--max-tokens", type=int, default=16384, help="per-turn generation cap")
-    ap.add_argument("--max-turns", type=int, default=40)
+    ap.add_argument("--max-turns", type=int, default=40, help="official harness allows 100")
     ap.add_argument("--temperature", type=float, default=0.6)
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--renderer", help="override renderer name")
+    ap.add_argument("--extra-instruction", default="",
+                    help="collection only: extra prompt text (prompt distillation; never use for evals)")
+    ap.add_argument("--old-rules", action="store_true",
+                    help="end on any reply without a tool call / at the token cap (pre-Nov-15 behaviour)")
     ap.add_argument("--name", default=None)
     args = ap.parse_args()
 
@@ -61,7 +65,10 @@ async def main() -> None:
 
     async def one(task):
         async with sem:
-            env, stats = make_env(task, pool, renderer, max_turns=args.max_turns)
+            env, stats = make_env(task, pool, renderer, max_turns=args.max_turns,
+                                  max_generation_tokens=args.max_tokens,
+                                  official_rules=not args.old_rules,
+                                  extra_instruction=args.extra_instruction)
             t0 = time.time()
             err, traj = None, None
             try:
@@ -69,6 +76,7 @@ async def main() -> None:
                 stop = getattr(traj, "stop_reason", None)
             except Exception as e:  # keep going on individual failures
                 err, stop = repr(e)[:500], "error"
+            await finalize(task, pool, stats)  # grade the last saved submission however the run ended
             inner = env.message_env
             history = list(inner.history[len(inner.initial_messages):])
             # A response cut off by the token cap never reaches the env; recover it from the tokens.
@@ -80,7 +88,7 @@ async def main() -> None:
             for tr in (traj.transitions if traj else []):
                 sampled += len(tr.ac.tokens)
                 prefill += getattr(tr.ob, "length", 0) or 0
-            rec = {"id": task["id"], "rating": task["rating"], "score": stats.score,
+            rec = {"id": task["id"], "rating": task["rating"], "score": stats.score, "tests": round(stats.test_frac, 4),
                    "small": stats.small_frac, "large": stats.large_frac, "turns": stats.turns,
                    "runs": stats.runs, "submissions": stats.submissions,
                    "submitted": stats.last_good_code is not None, "stop": str(stop),
@@ -103,6 +111,7 @@ async def main() -> None:
             f.write(json.dumps(r) + "\n")
     n = len(recs)
     print(f"\n== {name}: mean score {100 * sum(r['score'] for r in recs) / n:.1f}/100 over {n} problems | "
+          f"partial-credit {100 * sum(r.get('tests', 0) for r in recs) / n:.1f}/100 | "
           f"solved {sum(r['score'] == 1.0 for r in recs)} | submitted {sum(r['submitted'] for r in recs)} | "
           f"mean turns {sum(r['turns'] for r in recs) / n:.1f} | errors {sum(bool(r['error']) for r in recs)}\n"
           f"   tokens: sampled {sum(r['sampled_tokens'] for r in recs):,} | "

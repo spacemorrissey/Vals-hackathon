@@ -28,7 +28,8 @@ from tinker_cookbook.renderers.base import ToolCall, TrainOnWhat  # noqa: E402
 from tinker_cookbook.supervised.common import datum_from_model_input_weights  # noqa: E402
 from tinker_cookbook.tokenizer_utils import get_tokenizer  # noqa: E402
 
-from cp_env import CPTools, EpisodeStats, initial_messages  # noqa: E402
+from cp_env import initial_messages  # noqa: E402
+from official_format import convert_messages  # noqa: E402
 
 
 _PASS = re.compile(r"Passed (\d+)/(\d+) sample tests")
@@ -41,6 +42,18 @@ def _text(m: dict) -> str:
     return c or ""
 
 
+def _all_samples_passed(content: str) -> bool:
+    mt = _PASS.search(content)
+    if mt:
+        return mt.group(1) == mt.group(2)
+    try:
+        r = json.loads(content)
+    except Exception:
+        return False
+    s = r.get("samples") if isinstance(r, dict) else None
+    return bool(s) and all(v == "passed" for v in s.values())
+
+
 def trim_after_first_pass(msgs: list[dict]) -> list[dict] | None:
     """Cut right after the first submit that passed all sample tests, then add an EXIT turn.
 
@@ -49,8 +62,7 @@ def trim_after_first_pass(msgs: list[dict]) -> list[dict] | None:
     the code matches below)."""
     for i, m in enumerate(msgs):
         if m.get("role") == "tool":
-            mt = _PASS.search(_text(m))
-            if mt and mt.group(1) == mt.group(2):
+            if _all_samples_passed(_text(m)):
                 # include any further tool results answering the same assistant turn
                 j = i + 1
                 while j < len(msgs) and msgs[j].get("role") == "tool":
@@ -64,9 +76,10 @@ def _submitted_codes(msgs: list[dict]) -> list[str]:
     for m in msgs:
         for tc in m.get("tool_calls") or []:
             fn = tc.get("function", tc)
-            if fn.get("name") == "submit":
+            if fn.get("name") in ("submit", "submission"):
                 try:
-                    out.append(json.loads(fn.get("arguments") or "{}").get("code", ""))
+                    a = json.loads(fn.get("arguments") or "{}")
+                    out.append(a.get("cpp_code", a.get("code", "")))
                 except Exception:
                     out.append("")
     return out
@@ -113,8 +126,9 @@ def clean_comments(msgs: list[dict]) -> list[dict]:
                     args = json.loads(fn.get("arguments") or "{}")
                 except Exception:
                     args = None
-                if isinstance(args, dict) and isinstance(args.get("code"), str):
-                    args["code"] = strip_long_comments(args["code"])
+                for key in ("code", "cpp_code"):
+                    if isinstance(args, dict) and isinstance(args.get(key), str):
+                        args[key] = strip_long_comments(args[key])
                     fn["arguments"] = json.dumps(args)
                 new_tcs.append(tc)
             m["tool_calls"] = new_tcs
@@ -144,7 +158,8 @@ def load_kept(dirs: list[str], max_turns: int, trim: bool, strip: bool = True,
             t = json.load(open(f, encoding="utf-8"))
             if t.get("score") != 1.0 or "raw_messages" not in t:
                 continue
-            msgs = t["raw_messages"]
+            # drop turns cut off at the token cap (official-rules runs keep them in history)
+            msgs = t["raw_messages"] = [m for m in t["raw_messages"] if not m.get("truncated")]
             if trim:
                 cut = trim_after_first_pass(msgs)
                 # only trust the cut if the graded (last) submission is the same code
@@ -175,6 +190,7 @@ def restore(msgs: list[dict]) -> list[dict]:
         if m.get("tool_calls"):
             m["tool_calls"] = [ToolCall.model_validate(tc) for tc in m["tool_calls"]]
         m.pop("unparsed_tool_calls", None)
+        m.pop("truncated", None)
         out.append(m)
     return out
 
@@ -219,7 +235,6 @@ def main() -> None:
                              strip=not args.keep_comments, max_turn_words=args.max_turn_words)
     renderer = renderers.get_renderer(args.renderer or model_info.get_recommended_renderer_name(args.model),
                                       get_tokenizer(args.model), model_name=args.model)
-    spec_tools = CPTools({}, None, EpisodeStats())  # only used for tool specs
 
     datums, n_tok = [], 0
     for t in records:
@@ -227,7 +242,10 @@ def main() -> None:
         if task is None:
             print(f"skip {t['id']}: not in {args.data}")
             continue
-        msgs = initial_messages(task, renderer, [spec_tools.run, spec_tools.submit]) + restore(t["raw_messages"])
+        raw = t["raw_messages"]
+        if any(m.get("role") == "tool" and m.get("name") in ("run", "submit") for m in raw):
+            raw = convert_messages(raw)  # old guessed-harness transcript -> official format
+        msgs = initial_messages(task, renderer) + restore(raw)
         for mi, w in renderer.build_supervised_examples(msgs, train_on_what=TrainOnWhat.ALL_ASSISTANT_MESSAGES):
             datums.append(datum_from_model_input_weights(mi, w, max_length=args.max_length))
             n_tok += mi.length

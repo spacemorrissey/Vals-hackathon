@@ -36,9 +36,9 @@ for t in tests:
         dt = round(time.time() - t0, 3)
         so = p.stdout.decode(errors="replace")
         if p.returncode != 0:
-            out.append({"v": "RE", "t": dt, "out": so[:2000], "err": p.stderr.decode(errors="replace")[-1500:]}); continue
+            out.append({"v": "RE", "t": dt, "rc": p.returncode, "out": so[:5000], "err": p.stderr.decode(errors="replace")[:5000]}); continue
         ok = so.split() == t.get("output", "").split()
-        out.append({"v": "AC" if ok else "WA", "t": dt, "out": so[:2000]})
+        out.append({"v": "AC" if ok else "WA", "t": dt, "out": so[:5000], "err": p.stderr.decode(errors="replace")[:5000]})
     except subprocess.TimeoutExpired:
         out.append({"v": "TLE", "t": tl})
 print(json.dumps(out))
