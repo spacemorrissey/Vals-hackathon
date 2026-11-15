@@ -42,7 +42,7 @@ http = httpx.AsyncClient(timeout=900)
 
 class RemoteExecutor(CppExecutor):
     async def execute(self, args: dict[str, Any], state: dict[str, Any], logger: logging.Logger) -> ToolOutput:
-        r = await http.post(f"{JUDGE}/exec", json={"cpp_code": args.get("cpp_code", ""), "stdin": args.get("stdin", "")})
+        r = (await http.post(f"{JUDGE}/exec", json={"cpp_code": args.get("cpp_code", ""), "stdin": args.get("stdin", "")})).raise_for_status()
         return ToolOutput(output=r.json()["text"])
 
 
@@ -58,7 +58,7 @@ class RemoteSubmission(Submission):
             return ToolOutput(output=error, error=error, done=True)
         remaining = self.max_submissions - self.submission_count - 1
         r = (await http.post(f"{JUDGE}/submit", json={"task_id": self.task_id, "cpp_code": args.get("cpp_code", ""),
-                                                      "remaining": remaining})).json()
+                                                      "remaining": remaining})).raise_for_status().json()
         if r.get("counted"):
             self.submission_count += 1
         if r.get("saved"):
@@ -100,7 +100,7 @@ async def one(task: dict, args, sem: asyncio.Semaphore, out_dir: Path) -> dict:
                     err_types[k] = err_types.get(k, 0) + 1
         except Exception as e:  # noqa: BLE001
             stop, final_error, n_turns, n_err, err_types, err = "crash", type(e).__name__, -1, -1, {}, str(e)[:500]
-        g = (await http.post(f"{JUDGE}/grade", json={"task_id": task["id"], "code": sub.last_code})).json()
+        g = (await http.post(f"{JUDGE}/grade", json={"task_id": task["id"], "code": sub.last_code})).raise_for_status().json()
         row = {"id": task["id"], "score": g["score"], "tests": g["tests"], "stop": stop, "final_error": final_error,
                "turns": n_turns, "error_turns": n_err, "error_kinds": err_types, "submissions": sub.submission_count,
                "secs": round(time.time() - t0), "crash": err}

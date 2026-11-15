@@ -22,7 +22,51 @@ from cp_env import (  # noqa: E402
     RUN_TIMEOUT, compile_error_text, executor_output, extract_code, grade, sample_verdict,
     submission_ce_output, submission_output,
 )
-from cpp_judge import JudgePool  # noqa: E402
+from cpp_judge import CppJudge  # noqa: E402
+
+SANDBOX_LIFETIME = 6 * 3600  # Modal kills sandboxes at their timeout (default 1 h broke the 10:50 evals)
+
+
+class HealingPool:
+    """Round-robin over sandboxes; a sandbox that fails is replaced and the call retried."""
+
+    def __init__(self, judges):
+        self.judges = judges
+        self.i = 0
+
+    @classmethod
+    async def create(cls, n):
+        return cls(list(await asyncio.gather(*(CppJudge.create(timeout=SANDBOX_LIFETIME) for _ in range(n)))))
+
+    def get(self):
+        k = self.i % len(self.judges)
+        self.i += 1
+        return _Slot(self, k)
+
+    async def close(self):
+        await asyncio.gather(*(j.close() for j in self.judges), return_exceptions=True)
+
+
+class _Slot:
+    def __init__(self, pool, k):
+        self.pool, self.k = pool, k
+
+    async def _call(self, name, *a):
+        for attempt in range(3):
+            judge = self.pool.judges[self.k]
+            try:
+                return await getattr(judge, name)(*a)
+            except Exception as e:  # noqa: BLE001
+                print(f"sandbox {self.k} failed ({type(e).__name__}); replacing (attempt {attempt + 1})", flush=True)
+                if self.pool.judges[self.k] is judge:
+                    self.pool.judges[self.k] = await CppJudge.create(timeout=SANDBOX_LIFETIME)
+        raise RuntimeError("judge failed 3 times")
+
+    async def run(self, *a):
+        return await self._call("run", *a)
+
+    async def judge(self, *a):
+        return await self._call("judge", *a)
 
 
 def main() -> None:
@@ -39,7 +83,7 @@ def main() -> None:
     state: dict = {}
 
     async def startup(app):
-        state["pool"] = await JudgePool.create(n=args.sandboxes)
+        state["pool"] = await HealingPool.create(args.sandboxes)
         print(f"judge ready: {len(tasks)} tasks, {args.sandboxes} sandboxes", flush=True)
 
     async def cleanup(app):

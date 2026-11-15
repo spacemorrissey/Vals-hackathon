@@ -72,7 +72,7 @@ class CppJudge:
         self._compiled: dict[str, str | None] = {}  # hash -> compile error (None = ok)
 
     @classmethod
-    async def create(cls, timeout: int = 3600) -> "CppJudge":
+    async def create(cls, timeout: int = 6 * 3600) -> "CppJudge":  # Modal kills a sandbox at its timeout
         sb = await ModalSandbox.create(app_name="vals-cpp-judge", image=CPP_IMAGE, timeout=timeout)
         j = cls(sb)
         await sb.write_file("/workspace/run.py", RUNNER)
