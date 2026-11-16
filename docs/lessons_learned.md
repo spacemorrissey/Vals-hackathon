@@ -4,9 +4,35 @@ Nov 15, 2026 · team Spaceman · live version: https://claude.ai/artifact/2UuPTc
 
 ## Summary
 
-Our best leaderboard score stayed at **29.11 (sft-v1)**, set Saturday at 5:45 PM, up from 19.15 for the base Qwen3.5-9B. Nothing we trained after it beat it, including 6 RL checkpoints and 6 SFT variants.
+Our best leaderboard score stayed at **29.11 (sft-v1)**, set Saturday at 5:45 PM, up from 19.15 for the base Qwen3.5-9B. Nothing we trained after it beat it, including 6 RL checkpoints and 6 SFT variants. In the final averaged reruns, sft-v1 placed 5th of 11 with 28.29.
 
 The main lesson: **build a local eval that matches the official scoring before optimizing anything.** Our local harness matched the official one only by 11 AM Sunday. Once it did, it explained in an hour why every RL checkpoint had scored 20 or below on the leaderboard.
+
+## Final results
+
+**We finished 5th of 11 with 28.29, 5.97 points behind 1st.** Vals reran each team's chosen final several times after the close and ranked on the average. Our sft-v1 averaged 28.29 against its single 29.11. Most leaders' best single scores fell by 6 to 14 points:
+
+| Rank | Team | Final (average of reruns) | Best single score before close | Duration per test |
+| --- | --- | --- | --- | --- |
+| 1 | PITA | 34.26 | 40.79 | 20m48s |
+| 2 | chicken tenderloins | 32.14 | 46.33 | 5m37s |
+| 3 | JacksonDance | 30.31 | - | 9m41s |
+| 4 | WhoCreatedThisTeamAndWhy | 29.86 | 32.57 | 9m08s |
+| **5** | **Spaceman** | **28.29** | **29.11** | **6m31s** |
+| 6 | REVAL | 28.21 | 38.67 | 11m06s |
+| 7 | Axe | 26.55 | 39.92 | 18m47s |
+| 8 | Dark Side of the Moon | 24.90 | - | 12m57s |
+| 9 | Jenish | 24.19 | - | 17m31s |
+| 10 | HillClimb | 22.93 | - | 27m00s |
+| 11 | rusix7 | 19.15 | - | 17m56s |
+
+What this changes:
+
+- **Much of the leaders' lead was luck.** chicken tenderloins' 46.33 came from 33 submissions; its average was 32.14. The true top-to-5th gap was about 6 points, not 17.
+- **sft-v1 was a solid model.** It held its score on rerun better than any leader, and it ran faster per test than everyone except chicken tenderloins (6m31s).
+- **The lesson still holds, and is sharper:** with averaged reruns, the win goes to a model that is reliably good. A matched local eval and averaging over runs are exactly how to find one.
+
+Best single scores are from the Slack leaderboard posts; "-" = not seen.
 
 ## Timeline
 
