@@ -1,6 +1,6 @@
 # Vals Hackathon: Tinker Track Status
 
-Snapshot of https://claude.ai/artifact/2butzbcPyqt3EFWKUFPqYQ as of Nov 14, 2026, ~6:45 PM PT (the live doc may be newer).
+Snapshot of the team status doc as of Nov 14, 2026, ~6:45 PM PT.
 
 We're post-training Qwen3.5-9B to solve hard C++ competitive-programming problems in an agent harness. Our first trained checkpoint, sft-v1, lifted our leaderboard score from 19.15 to 29.11 (2nd place at 5:45 PM PT); sft-v2 is in progress.
 
@@ -10,7 +10,7 @@ Training works on the real leaderboard: sft-v1 scored 29.11 against the base mod
 
 | Checkpoint | Training data | Leaderboard score | Local val40 solved | Turns when solved |
 | --- | --- | --- | --- | --- |
-| sft-v2 | 172 cleaned successes (`sft_data/successes.jsonl`), trained from base | pending (training interrupted; see NEXT_STEPS.md) | pending | pending |
+| sft-v2 | 172 cleaned successes (`sft_data/successes.jsonl`), trained from base | pending (training interrupted; see `docs/archive/NEXT_STEPS.md`) | pending | pending |
 | sft-v1 | 78 of the base model's own successes | 29.11 | 9 of 40 | 5–6, ends with EXIT |
 | Base Qwen3.5-9B | none | 19.15 | 4 of 40 | about 20, never says EXIT |
 

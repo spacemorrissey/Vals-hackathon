@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import sys
 import time
 import types
@@ -21,7 +22,8 @@ from typing import Any
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
-HARNESS = Path(r"C:\Users\space\hackathon-ext\hackathon-post-training-agent\src")
+# src/ of a clone of github.com/vals-ai/hackathon-post-training-agent (default: next to this repo)
+HARNESS = Path(os.environ.get("VALS_HARNESS_SRC", ROOT.parent / "hackathon-post-training-agent" / "src"))
 sys.path.insert(0, str(HARNESS))
 sys.modules.setdefault("pwd", types.ModuleType("pwd"))  # tools.py imports pwd (Linux only); unused here
 

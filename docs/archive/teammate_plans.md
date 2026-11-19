@@ -1,6 +1,6 @@
 # Tinker Track: Teammate Work Plans
 
-Snapshot of https://claude.ai/artifact/5zZCGVUPkiKMPPNMdiKPR3 as of Nov 14, 2026 (the live doc may be newer).
+Snapshot of the team work-plans doc as of Nov 14, 2026, kept as a record of how we split the work.
 
 Start with Plan A tonight: train your own checkpoint from the shared data with your own Tinker credit, so the team has a second submitter whose work doesn't depend on one laptop. Plans B–E are follow-ups to pick from based on time.
 

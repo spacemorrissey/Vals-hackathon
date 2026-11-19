@@ -150,5 +150,5 @@ Submit sft-v2 (Thinking off, 8192) if it beats 9/40 on val40.
 2. Teacher data on harder problems (Qwen3.5-397B, thinking off) - see the Teammate Work Plans doc.
 3. RL with the judge reward to cut token-limit failures.
 
-Docs: status https://claude.ai/artifact/2butzbcPyqt3EFWKUFPqYQ · teammate plans https://claude.ai/artifact/5zZCGVUPkiKMPPNMdiKPR3
+Docs: see `docs/archive/status.md` and `docs/archive/teammate_plans.md`.
 Deadline: Sun Nov 15, 2 PM PT. Keep checkpoints alive past 3 PM.

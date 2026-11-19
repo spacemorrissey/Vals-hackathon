@@ -1,6 +1,6 @@
 # Vals Hackathon: Lessons Learned & Next-Time Strategy
 
-Nov 15, 2026 · team Spaceman · live version: https://claude.ai/artifact/2UuPTcJDpPTV4HFLZGhu5t
+Nov 15, 2026 · team Spaceman
 
 ## Summary
 
